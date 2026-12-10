@@ -18,45 +18,56 @@ class WaveformLoader {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
 
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
+        let totalFrames = file.length
+        let channelCount = Int(format.channelCount)
+
+        // Limit frameCapacity to avoid overflow/memory issues
+        let maxFrameCapacity: AVAudioFrameCount = 1024 * 1024  // 1M frames max
+        let frameCapacity = min(AVAudioFrameCount(truncatingIfNeeded: totalFrames), maxFrameCapacity)
+
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCapacity) else {
             throw NSError(domain: "WaveformLoader", code: -2, userInfo: [NSLocalizedDescriptionKey: "Cannot create buffer"])
         }
 
-        try file.read(into: buffer)
-
-        let frameCount = Int(buffer.frameLength)
-        let channelCount = Int(format.channelCount)
-
-        guard let channelData = buffer.floatChannelData else {
-            throw NSError(domain: "WaveformLoader", code: -3, userInfo: [NSLocalizedDescriptionKey: "No channel data"])
-        }
-
-        let outputSampleCount = max(1, frameCount / samplesPerPixel)
-
+        let outputSampleCount = max(1, Int(totalFrames) / samplesPerPixel)
         var minSamples = [Float](repeating: 0, count: outputSampleCount)
         var maxSamples = [Float](repeating: 0, count: outputSampleCount)
 
-        // Downsample to get min/max for each pixel
-        for i in 0..<outputSampleCount {
-            let start = i * samplesPerPixel
-            let end = min(start + samplesPerPixel, frameCount)
-            var minVal: Float = 1.0
-            var maxVal: Float = -1.0
+        // Read file in chunks and process
+        var framesProcessed: AVAudioFramePosition = 0
+        while framesProcessed < totalFrames {
+            try file.read(into: buffer, frameCount: frameCapacity)
+            let frameCount = Int(buffer.frameLength)
 
-            for j in start..<end {
+            guard let channelData = buffer.floatChannelData else {
+                throw NSError(domain: "WaveformLoader", code: -3, userInfo: [NSLocalizedDescriptionKey: "No channel data"])
+            }
+
+            // Process each frame in the chunk
+            for f in 0..<frameCount {
+                let globalFrame = Int(framesProcessed) + f
+                let outputIndex = globalFrame / samplesPerPixel
+                guard outputIndex < outputSampleCount else { continue }
+
                 // Average across channels
                 var sample: Float = 0
                 for c in 0..<channelCount {
-                    sample += channelData[c][j]
+                    sample += channelData[c][f]
                 }
                 sample /= Float(channelCount)
 
-                minVal = min(minVal, sample)
-                maxVal = max(maxVal, sample)
+                let i = outputIndex
+                // First sample in this pixel or update min/max
+                if globalFrame % samplesPerPixel == 0 {
+                    minSamples[i] = sample
+                    maxSamples[i] = sample
+                } else {
+                    minSamples[i] = min(minSamples[i], sample)
+                    maxSamples[i] = max(maxSamples[i], sample)
+                }
             }
 
-            minSamples[i] = minVal
-            maxSamples[i] = maxVal
+            framesProcessed += AVAudioFramePosition(frameCount)
         }
 
         return WaveformData(minSamples: minSamples, maxSamples: maxSamples, sampleCount: outputSampleCount)

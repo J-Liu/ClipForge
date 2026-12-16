@@ -391,7 +391,7 @@ jobs:
         build = "${{ steps.sign.outputs.build }}"
         date_str = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S +0000")
 
-        # Build the new item with proper formatting (8 spaces indent)
+        # Build the new item with proper formatting
         new_item = f'''        <item>
             <title>Version {version}</title>
             <pubDate>{date_str}</pubDate>
@@ -410,6 +410,7 @@ jobs:
             content = f.read()
 
         # Find the first <item> and insert before it
+        # Match the indentation pattern before <item>
         match = re.search(r'( *)<item>', content)
         if match:
             indent = match.group(1)  # Get existing indentation (e.g., 8 spaces)

@@ -865,7 +865,8 @@ final class SettingsWindow: NSWindow {
         """
 
         let attributedString = NSMutableAttributedString(string: licenseText, attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: NSColor.labelColor
         ])
 
         let urlRange = (licenseText as NSString).range(of: "https://github.com/J-Liu/ClipForge/blob/main/LICENSE")

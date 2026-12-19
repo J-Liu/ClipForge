@@ -596,8 +596,7 @@ final class SettingsWindow: NSWindow {
 
         // Version
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        let versionLabel = NSTextField(labelWithString: String(format: L("settings.about.version"), version, build))
+        let versionLabel = NSTextField(labelWithString: String(format: L("settings.about.version"), version))
         versionLabel.alignment = .center
         versionLabel.textColor = .secondaryLabelColor
         versionLabel.translatesAutoresizingMaskIntoConstraints = false

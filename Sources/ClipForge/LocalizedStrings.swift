@@ -13,19 +13,19 @@ let enStrings: [String: String] = [
     "settings.tab.about": "About",
 
     // Settings - About
-    "settings.about.version": "Version %@ (Build %@)",
+    "settings.about.version": "Version %@",
     "settings.about.copyright": "Copyright © 2026 Jia Liu. All rights reserved.",
     "settings.about.license": "License",
     "settings.about.notice": "Notice",
 
     // Settings - General
     "settings.general.theme": "Theme",
-    "settings.theme.system": "System Default",
+    "settings.theme.system": "System",
     "settings.theme.light": "Light",
     "settings.theme.dark": "Dark",
     "settings.general.language": "Language",
     "settings.language.system": "System",
-    "settings.language.systemDefault": "System Default",
+    "settings.language.systemDefault": "System",
     "settings.general.quitAfterLastWindow": "Quit after closing the last window",
     "settings.general.dontHideWindow": "Don't hide the main window during recording",
     "settings.general.countdown": "Countdown before recording",
@@ -173,7 +173,8 @@ let enStrings: [String: String] = [
     "main.tooltip.mute": "Mute / Unmute (⇧⌘M)",
     "main.tooltip.dontHide": "Keep the main window visible while recording",
     "main.tooltip.crop": "Drag to crop. Press Esc to reset.",
-    "main.tooltip.timeline": "Click to add a cut point. Right-click a segment to keep/remove it. Double-click a cut point to delete.",
+    "main.tooltip.timeline":
+        "Click to add a cut point. Right-click a segment to keep/remove it. Double-click a cut point to delete.",
     "main.dontHide": "Don't hide",
     "main.tooltip.zoomIn": "Zoom in",
     "main.tooltip.zoomOut": "Zoom out",
@@ -206,10 +207,14 @@ let enStrings: [String: String] = [
     "error.recovery.noKeptSegments": "Keep at least one segment before exporting.",
     "error.recovery.trackLoadFailed": "The file may be corrupted or use an unsupported codec.",
     "error.recovery.exportFailed": "Try a different output location, or choose a lower resolution.",
-    "error.recovery.recordingFailed": "Make sure you have enough disk space and the target is still available.",
-    "error.recovery.screenRecordingPermissionDenied": "Go to System Settings → Privacy & Security → Screen Recording and enable ClipForge, then restart the app.",
-    "error.recovery.microphonePermissionDenied": "Go to System Settings → Privacy & Security → Microphone and enable ClipForge, then restart the app.",
-    "error.recovery.outputDirectoryNotWritable": "Choose a different output folder in Settings → Recording.",
+    "error.recovery.recordingFailed":
+        "Make sure you have enough disk space and the target is still available.",
+    "error.recovery.screenRecordingPermissionDenied":
+        "Go to System Settings → Privacy & Security → Screen Recording and enable ClipForge, then restart the app.",
+    "error.recovery.microphonePermissionDenied":
+        "Go to System Settings → Privacy & Security → Microphone and enable ClipForge, then restart the app.",
+    "error.recovery.outputDirectoryNotWritable":
+        "Choose a different output folder in Settings → Recording.",
 
     // Alerts
     "alert.ok": "OK",
@@ -266,7 +271,7 @@ let zhHansStrings: [String: String] = [
     "settings.tab.about": "关于",
 
     // Settings - About
-    "settings.about.version": "版本 %@ (构建 %@)",
+    "settings.about.version": "版本 %@",
     "settings.about.copyright": "版权所有 © 2026 Jia Liu。保留所有权利。",
     "settings.about.license": "许可证",
     "settings.about.notice": "声明",
@@ -519,7 +524,7 @@ let zhHantStrings: [String: String] = [
     "settings.tab.about": "關於",
 
     // Settings - About
-    "settings.about.version": "版本 %@ (建置 %@)",
+    "settings.about.version": "版本 %@",
     "settings.about.copyright": "版權所有 © 2026 Jia Liu。保留所有權利。",
     "settings.about.license": "授權",
     "settings.about.notice": "聲明",
@@ -713,7 +718,8 @@ let zhHantStrings: [String: String] = [
     "error.recovery.trackLoadFailed": "檔案可能已損壞或使用了不支援的編碼。",
     "error.recovery.exportFailed": "請嘗試不同的輸出位置，或選擇較低的解析度。",
     "error.recovery.recordingFailed": "請確保有足夠的磁碟空間，且目標仍然可用。",
-    "error.recovery.screenRecordingPermissionDenied": "前往系統設定 → 隱私權與安全性 → 螢幕錄製，啟用 ClipForge，然後重新啟動 App。",
+    "error.recovery.screenRecordingPermissionDenied":
+        "前往系統設定 → 隱私權與安全性 → 螢幕錄製，啟用 ClipForge，然後重新啟動 App。",
     "error.recovery.microphonePermissionDenied": "前往系統設定 → 隱私權與安全性 → 麥克風，啟用 ClipForge，然後重新啟動 App。",
     "error.recovery.outputDirectoryNotWritable": "在設定 → 錄製中選擇其他輸出檔案夾。",
 

@@ -19,7 +19,13 @@ class SettingsWindowController: NSWindowController {
         }
         self.window = settingsWindow
         showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
+        // If window has an attached sheet, only bring it front without making it key
+        // to avoid breaking the sheet's modal state
+        if window?.attachedSheet != nil {
+            window?.orderFront(nil)
+        } else {
+            window?.makeKeyAndOrderFront(nil)
+        }
         NSApp.activate(ignoringOtherApps: true)
         // If currently showing About tab, switch to General
         if settingsWindow?.currentTabIdentifier() == "about" {

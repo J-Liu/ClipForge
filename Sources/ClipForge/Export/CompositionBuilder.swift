@@ -725,7 +725,7 @@ class CompositionBuilder {
             var videoInput: AVAssetWriterInput?
             var audioInput: AVAssetWriterInput?
             var videoOutput: AVAssetReaderOutput?
-            var audioOutput: AVAssetReaderAudioMixOutput?
+            var audioOutput: AVAssetReaderOutput?
         }
 
         let ctx = ExportContext()
@@ -785,13 +785,43 @@ class CompositionBuilder {
                 }
                 writer.add(videoInput)
 
-                // Audio input - passthrough to preserve original quality
+                // Audio input - try passthrough first to preserve original quality
                 let audioTracks = composition.tracks(withMediaType: .audio)
-                if !audioTracks.isEmpty {
-                    let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
-                    if writer.canAdd(audioInput) {
-                        writer.add(audioInput)
-                        ctx.audioInput = audioInput
+                let hasAudio = !audioTracks.isEmpty
+                if hasAudio, let firstAudioTrack = audioTracks.first {
+                    // First try passthrough (nil output settings)
+                    let passthroughInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
+                    if writer.canAdd(passthroughInput) {
+                        writer.add(passthroughInput)
+                        ctx.audioInput = passthroughInput
+                    } else {
+                        // Passthrough not supported, need to re-encode
+                        // Get source audio format for encoding settings
+                        var sampleRate: Float64 = 44100.0
+                        var channels: Int = 2
+                        do {
+                            let formats = try await firstAudioTrack.load(.formatDescriptions)
+                            if let format = formats.first {
+                                let desc = CMAudioFormatDescriptionGetStreamBasicDescription(format)
+                                if let basicDesc = desc {
+                                    sampleRate = basicDesc.pointee.mSampleRate
+                                    channels = Int(basicDesc.pointee.mChannelsPerFrame)
+                                }
+                            }
+                        } catch {}
+
+                        let aacSettings: [String: Any] = [
+                            AVFormatIDKey: kAudioFormatMPEG4AAC,
+                            AVSampleRateKey: sampleRate,
+                            AVNumberOfChannelsKey: channels,
+                            AVEncoderBitRateKey: 128000
+                        ]
+
+                        let aacInput = AVAssetWriterInput(mediaType: .audio, outputSettings: aacSettings)
+                        if writer.canAdd(aacInput) {
+                            writer.add(aacInput)
+                            ctx.audioInput = aacInput
+                        }
                     }
                 }
 
@@ -826,12 +856,21 @@ class CompositionBuilder {
                 ctx.videoOutput = videoOutput
 
                 // Audio output
-                let allAudioTracks = composition.tracks(withMediaType: .audio)
-                if !allAudioTracks.isEmpty {
-                    // Use AudioMixOutput which handles time alignment with video composition
-                    let mixOutput = AVAssetReaderAudioMixOutput(audioTracks: allAudioTracks, audioSettings: nil)
-                    reader.add(mixOutput)
-                    ctx.audioOutput = mixOutput
+                if hasAudio, let firstAudioTrack = audioTracks.first {
+                    // If audio input has output settings (re-encoding), we need decoded PCM
+                    let audioSettings: [String: Any]?
+                    if ctx.audioInput?.outputSettings != nil {
+                        audioSettings = [AVFormatIDKey: kAudioFormatLinearPCM]
+                    } else {
+                        audioSettings = nil
+                    }
+                    let audioTrackOutput = AVAssetReaderTrackOutput(
+                        track: firstAudioTrack,
+                        outputSettings: audioSettings
+                    )
+                    audioTrackOutput.alwaysCopiesSampleData = false
+                    reader.add(audioTrackOutput)
+                    ctx.audioOutput = audioTrackOutput
                 }
 
                 guard reader.startReading() else {
@@ -863,8 +902,33 @@ class CompositionBuilder {
                     var videoFinished = false
                     var audioFinished = false
                     var lastProgressUpdate: Double = 0
+                    var finishCalled = false
+                    let lock = NSLock()
                 }
                 let state = ExportState()
+
+                // Helper to finish writing (thread-safe)
+                let tryFinishWriting: @convention(block) () -> Void = {
+                    state.lock.lock()
+                    defer { state.lock.unlock() }
+
+                    guard state.videoFinished && state.audioFinished && !state.finishCalled else { return }
+                    state.finishCalled = true
+
+                    ctx.writer?.finishWriting {
+                        DispatchQueue.main.async {
+                            PowerManagement.shared.allowSleep()
+                            if ctx.writer?.status == .completed {
+                                progress(1.0)
+                                completion(.success(()))
+                            } else {
+                                completion(.failure(BuildError.exportFailed(
+                                    ctx.writer?.error?.localizedDescription ?? "Unknown error"
+                                )))
+                            }
+                        }
+                    }
+                }
 
                 // Write video
                 guard ctx.videoInput != nil, ctx.videoOutput != nil else {
@@ -902,21 +966,7 @@ class CompositionBuilder {
                     }
 
                     // Check if done
-                    if state.videoFinished && state.audioFinished {
-                        ctx.writer?.finishWriting {
-                            DispatchQueue.main.async {
-                                PowerManagement.shared.allowSleep()
-                                if ctx.writer?.status == .completed {
-                                    progress(1.0)
-                                    completion(.success(()))
-                                } else {
-                                    completion(.failure(BuildError.exportFailed(
-                                        ctx.writer?.error?.localizedDescription ?? "Unknown error"
-                                    )))
-                                }
-                            }
-                        }
-                    }
+                    tryFinishWriting()
                 }
 
                 // Write audio
@@ -936,25 +986,12 @@ class CompositionBuilder {
                         }
 
                         // Check if done
-                        if state.videoFinished && state.audioFinished {
-                            ctx.writer?.finishWriting {
-                                DispatchQueue.main.async {
-                                    PowerManagement.shared.allowSleep()
-                                    if ctx.writer?.status == .completed {
-                                        progress(1.0)
-                                        completion(.success(()))
-                                    } else {
-                                        completion(.failure(BuildError.exportFailed(
-                                            ctx.writer?.error?.localizedDescription ?? "Unknown error"
-                                        )))
-                                    }
-                                }
-                            }
-                        }
+                        tryFinishWriting()
                     }
                 } else {
                     // No audio, mark as finished immediately
                     state.audioFinished = true
+                    tryFinishWriting()
                 }
 
             } catch {

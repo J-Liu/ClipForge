@@ -8,7 +8,22 @@ extension MainViewController {
     func updateOverlayContentRect() {
         guard videoNaturalSize.width > 0 else { return }
         let displayRect = playerView.videoDisplayRect(for: videoNaturalSize)
-        cropOverlay.contentRect = displayRect
+
+        // CRITICAL: PlayerView uses bottom-left origin, but CropOverlayView uses top-left origin (isFlipped=true).
+        // We need to convert the Y coordinate when setting contentRect.
+        // In bottom-left origin: Y=0 is at the bottom
+        // In top-left origin: Y=0 is at the top
+        // Conversion: newY = viewHeight - oldY - rectHeight
+        let viewHeight = cropOverlay.bounds.height
+        let convertedY = viewHeight - displayRect.origin.y - displayRect.height
+        let convertedRect = NSRect(
+            x: displayRect.origin.x,
+            y: convertedY,
+            width: displayRect.width,
+            height: displayRect.height
+        )
+
+        cropOverlay.contentRect = convertedRect
 
         // If there's an existing crop, transform points and display
         if let points = cropPoints {
@@ -19,11 +34,12 @@ extension MainViewController {
             // Transform the 4 points from original to effective coordinates
             let transformedPoints = transformCropPoints(points, rotation: playerView.rotationDegrees)
 
-            // Convert to screen coordinates and get bounding rect
+            // Convert to screen coordinates in CropOverlayView's coordinate system (top-left origin)
+            // Y=0 is at the top, so we use convertedRect.minY
             let screenPoints = transformedPoints.map { point in
                 CGPoint(
-                    x: displayRect.minX + point.x * scaleX,
-                    y: displayRect.minY + point.y * scaleY
+                    x: convertedRect.minX + point.x * scaleX,
+                    y: convertedRect.minY + point.y * scaleY
                 )
             }
 
@@ -52,6 +68,7 @@ extension MainViewController {
         let effectiveH = selectionRect.height * scaleY
 
         // 4 corners in effective coordinates (clockwise from top-left)
+        // Note: In our coordinate system, Y=0 is at the TOP (top-left origin)
         let effectivePoints: [CGPoint] = [
             CGPoint(x: effectiveX, y: effectiveY),                           // top-left
             CGPoint(x: effectiveX + effectiveW, y: effectiveY),               // top-right

@@ -6,7 +6,7 @@ import AppKit
 /// A transparent overlay with a draggable, resizable selection rectangle.
 /// The area outside the selection is dimmed.
 ///
-/// Coordinate system: AppKit default (origin at bottom-left, y grows up).
+/// Coordinate system: FLIPPED (origin at top-left, y grows down) - see isFlipped.
 /// The view's `contentRect` defines the visible video frame; the selection
 /// is always clamped inside it.
 class CropOverlayView: NSView {

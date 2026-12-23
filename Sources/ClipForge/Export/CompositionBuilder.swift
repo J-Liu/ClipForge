@@ -427,7 +427,6 @@ class CompositionBuilder {
 
             transform = transform.concatenating(fromCenter).concatenating(rotate).concatenating(toCenter)
         }
-        }
 
         if effectiveHasCrop, let cropRect = cropRect {
             // cropRect is in original video coordinates (top-left origin, Y=0 at top).
@@ -507,7 +506,6 @@ class CompositionBuilder {
                 let cropTranslate = CGAffineTransform(translationX: translateX, y: translateY)
                 transform = transform.concatenating(cropTranslate)
             } else {
-            } else {
                 // No rotation: simple crop translation
                 // IMPORTANT: AVAssetReaderVideoCompositionOutput produces frames with top-left origin!
                 // So the transform uses top-left origin coordinates.
@@ -515,7 +513,6 @@ class CompositionBuilder {
                 let translateY = -cropRect.origin.y
                 let cropTranslate = CGAffineTransform(translationX: translateX, y: translateY)
                 transform = transform.concatenating(cropTranslate)
-            }
             }
         }
 
@@ -533,7 +530,6 @@ class CompositionBuilder {
             let toCenter = CGAffineTransform(translationX: centerX, y: centerY)
 
             transform = transform.concatenating(fromCenter).concatenating(flip).concatenating(toCenter)
-        }
         }
 
         let videoComposition = AVMutableVideoComposition()
@@ -565,7 +561,6 @@ class CompositionBuilder {
             videoComposition.renderSize = targetSize
         } else {
             videoComposition.renderSize = finalRenderSize
-        }
         }
 
         instruction.setTransform(transform, at: .zero)

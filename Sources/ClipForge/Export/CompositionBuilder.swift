@@ -290,11 +290,25 @@ class CompositionBuilder {
                 }
 
                 // Get source video bitrate for "Original" option
-                var sourceBitRate: Int = 10_000_000 // Default fallback
+                // Calculate from file size and duration for accuracy
+                var sourceBitRate: Int = 5_000_000 // Default fallback
                 if let firstClip = clips.first {
                     let sourceAsset = AVAsset(url: firstClip.url)
-                    if let videoTrack = try? await sourceAsset.loadTracks(withMediaType: .video).first {
-                        if let rate = try? await videoTrack.load(.estimatedDataRate) {
+                    do {
+                        let duration = CMTimeGetSeconds(try await sourceAsset.load(.duration))
+                        if duration > 0 {
+                            let attributes = try FileManager.default.attributesOfItem(atPath: firstClip.url.path)
+                            if let fileSize = attributes[.size] as? Int64 {
+                                // Total bitrate = file size * 8 / duration (bits per second)
+                                let totalBitRate = Double(fileSize) * 8.0 / duration
+                                // Video bitrate is roughly 90% of total (accounting for audio)
+                                sourceBitRate = Int(totalBitRate * 0.9)
+                            }
+                        }
+                    } catch {
+                        // Fallback to estimated data rate
+                        if let videoTrack = try? await sourceAsset.loadTracks(withMediaType: .video).first,
+                           let rate = try? await videoTrack.load(.estimatedDataRate) {
                             sourceBitRate = Int(rate)
                         }
                     }
@@ -771,27 +785,13 @@ class CompositionBuilder {
                 }
                 writer.add(videoInput)
 
-                // Audio input
+                // Audio input - passthrough to preserve original quality
                 let audioTracks = composition.tracks(withMediaType: .audio)
                 if !audioTracks.isEmpty {
-                    // Use specific audio settings to ensure compatibility
-                    let audioSettings: [String: Any] = [
-                        AVFormatIDKey: kAudioFormatMPEG4AAC,
-                        AVSampleRateKey: 44100.0,
-                        AVNumberOfChannelsKey: 2,
-                        AVEncoderBitRateKey: 192000
-                    ]
-                    let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
+                    let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
                     if writer.canAdd(audioInput) {
                         writer.add(audioInput)
                         ctx.audioInput = audioInput
-                    } else {
-                        // Fallback to passthrough if can't add with settings
-                        let passthroughInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
-                        if writer.canAdd(passthroughInput) {
-                            writer.add(passthroughInput)
-                            ctx.audioInput = passthroughInput
-                        }
                     }
                 }
 

@@ -65,124 +65,31 @@ jobs:
         chmod +x make_icon.sh
         ./make_icon.sh
 
-    - name: Build and package
-      run: |
-        chmod +x build.sh
-        ./build.sh
-
     - name: Import signing certificate
       run: |
-        echo "============================================"
-        echo "STEP 1: Decode certificate"
-        echo "============================================"
+        echo "==> Importing signing certificate..."
         echo "${{ secrets.SIGNING_CERTIFICATE }}" | base64 --decode > /tmp/cert.p12
-        echo "Certificate decoded, size: $(stat -f%z /tmp/cert.p12) bytes"
 
-        echo ""
-        echo "============================================"
-        echo "STEP 2: Create keychain"
-        echo "============================================"
-        echo "Creating build.keychain..."
         security create-keychain -p "" build.keychain
-        echo "Keychain file location:"
-        ls -la ~/Library/Keychains/ | grep build
-        echo ""
-        echo "Setting default keychain to build.keychain..."
         security default-keychain -s build.keychain
-        echo "Default keychain now: $(security default-keychain)"
-        echo ""
-        echo "Unlocking build.keychain..."
         security unlock-keychain -p "" build.keychain
-        echo ""
-        echo "Setting keychain search list..."
         security list-keychains -s build.keychain
-        echo "Keychain search list now:"
-        security list-keychains
 
-        echo ""
-        echo "============================================"
-        echo "STEP 3: Import certificate into keychain"
-        echo "============================================"
-        echo "Importing to: $(security default-keychain)"
         security import /tmp/cert.p12 -k build.keychain \
           -P "${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}" \
           -T /usr/bin/codesign
         rm /tmp/cert.p12
-        echo ""
-        echo "Checking what's in build.keychain after import..."
-        echo "All certificates in build.keychain:"
-        security find-certificate -a build.keychain 2>&1 | grep -E "labl|snbr|\"keyid\"" | head -20
-        echo ""
-        echo "All identities (codesigning) in build.keychain:"
-        security find-identity -v -p codesigning build.keychain
 
-        echo ""
-        echo "============================================"
-        echo "STEP 4: Set key partition list"
-        echo "============================================"
         security set-key-partition-list -S apple-tool:,apple:,codesign: \
           -s -k "" build.keychain
 
-        echo ""
-        echo "============================================"
-        echo "STEP 5: Add certificate as trusted root to build.keychain"
-        echo "============================================"
-        security find-certificate -c "Local Development Signing" -p build.keychain > /tmp/cert.pem
-        echo "Adding certificate to build.keychain trust store..."
-        sudo security add-trusted-cert -d -r trustRoot -k ~/Library/Keychains/build.keychain-db /tmp/cert.pem
-        rm /tmp/cert.pem
-        echo ""
-        echo "============================================"
-        echo "STEP 6: Final verification"
-        echo "============================================"
-        echo "Keychain search list:"
-        security list-keychains
-        echo ""
-        echo "Searching for 'Local Development Signing' in build.keychain..."
-        if security find-certificate -c "Local Development Signing" build.keychain >/dev/null 2>&1; then
-          echo "✅ Certificate 'Local Development Signing' found in build.keychain"
-          echo ""
-          echo "Certificate details:"
-          security find-certificate -c "Local Development Signing" build.keychain
-        else
-          echo "❌ Certificate NOT found"
-        fi
-        echo ""
-        echo "All codesigning identities in build.keychain:"
+        echo "==> Certificate imported:"
         security find-identity -v -p codesigning build.keychain
 
-    - name: Sign app
+    - name: Build and package
       run: |
-        echo "==> Signing ClipForge.app..."
-
-        # Check if the signing identity exists
-        if ! security find-identity -v -p codesigning | grep -q "Local Development Signing"; then
-          echo "Error: Signing identity 'Local Development Signing' not found."
-          echo "Available identities:"
-          security find-identity -v -p codesigning
-          exit 1
-        fi
-
-        # Sign the app
-        if ! codesign --force --deep --sign "Local Development Signing" ClipForge.app; then
-          echo "Error: Failed to sign ClipForge.app"
-          exit 1
-        fi
-
-        # Verify the signature is NOT ad-hoc
-        SIGNATURE_INFO=$(codesign -dvvv ClipForge.app 2>&1)
-        if echo "$SIGNATURE_INFO" | grep -q "Signature=adhoc"; then
-          echo "Error: App was signed with ad-hoc signature instead of certificate."
-          exit 1
-        fi
-
-        # Verify signature is valid
-        if ! codesign --verify --verbose ClipForge.app; then
-          echo "Error: Signature verification failed."
-          exit 1
-        fi
-
-        echo "==> Signed successfully with 'Local Development Signing'"
+        chmod +x build.sh
+        ./build.sh
 
     - name: Create ZIP for Sparkle
       if: startsWith(github.ref, 'refs/tags/')

@@ -378,8 +378,6 @@ class CompositionBuilder {
         let hasTargetFPS = targetFPS != nil
         let hasRotation = rotation != 0
 
-        Log("makeVideoComposition: cropRect=\(cropRect ?? .zero), rotation=\(rotation), hasCrop=\(effectiveHasCrop), hasRotation=\(hasRotation)")
-
         // Rotation is handled via preferredTransform for passthrough export.
         // Only create videoComposition if there's actual crop, target size, or target FPS.
         // If ONLY rotation, return nil to allow passthrough (rotation via preferredTransform).
@@ -390,6 +388,7 @@ class CompositionBuilder {
         let instruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
 
         let fullSize = videoTrack.naturalSize
+
         // The source region we actually use (crop or full).
         let sourceSize = effectiveHasCrop ? cropRect!.size : fullSize
 
@@ -410,8 +409,6 @@ class CompositionBuilder {
             }
         }
 
-        Log("makeVideoComposition: sourceSize=\(sourceSize), baseRenderSize=\(baseRenderSize), finalRenderSize=\(finalRenderSize), hasRotation=\(hasRotation)")
-
         // Build the transform
         // When there's rotation AND crop, we need to:
         // 1. Rotate the source frame first
@@ -429,60 +426,96 @@ class CompositionBuilder {
             let toCenter = CGAffineTransform(translationX: centerX, y: centerY)
 
             transform = transform.concatenating(fromCenter).concatenating(rotate).concatenating(toCenter)
-            Log("makeVideoComposition: applying rotation=\(rotation)° around center (\(centerX), \(centerY))")
+        }
         }
 
         if effectiveHasCrop, let cropRect = cropRect {
-            // Crop is in original coordinates. After rotation, we need to transform the crop position.
+            // cropRect is in original video coordinates (top-left origin, Y=0 at top).
+            // For export, we need to transform it to the final rendered frame.
+
+            // Use center-based coordinates for simpler rotation math.
+            // Original video center is at (fullSize.width/2, fullSize.height/2) in top-left origin.
+            // In center-based coords: (0, 0), Y up.
+            let frameCenterX = fullSize.width / 2
+            let frameCenterY = fullSize.height / 2
+
+            // Crop center in top-left origin
+            let cropCenterX = cropRect.origin.x + cropRect.width / 2
+            let cropCenterY = cropRect.origin.y + cropRect.height / 2
+
+            // Convert to center-based coordinates (Y up)
+            // In top-left origin: Y=0 at top, Y increases downward
+            // In center-based: Y=0 at center, Y increases upward
+            // So: centerBasedY = frameCenterY - topLeftY
+            let centerBasedX = cropCenterX - frameCenterX
+            let centerBasedY = frameCenterY - cropCenterY
+
+            // Render buffer center in center-based coordinates
+            // renderSize = cropRect.size for crop, so center is at (0, 0)
+            // But we need to consider the finalRenderSize which might be different
 
             if hasRotation {
-                // When there's rotation, transform crop coordinates to the rotated system
-                let absRotation = abs(Int(rotation) % 360)
+                // When video is rotated, the crop region in original coords
+                // corresponds to a different position in the rotated frame.
+                // Apply the inverse rotation to find where the crop center
+                // should be positioned after the rotation transform.
 
-                // Calculate where the crop region ends up after rotation
-                let cropCenterX = cropRect.origin.x + cropRect.width / 2
-                let cropCenterY = cropRect.origin.y + cropRect.height / 2
+                // The video is rotated counter-clockwise by `rotation` degrees.
+                // After rotation, a point at center-based (x, y) moves to:
+                // - For CCW rotation: (x*cosθ - y*sinθ, x*sinθ + y*cosθ)
+                // But in AVFoundation, the rotation transform is applied to the frame,
+                // so the content appears rotated in the opposite direction.
+                // Actually, the transform rotates the frame, so the content
+                // appears rotated in the same direction as the transform.
 
-                // Center of original frame
-                let frameCenterX = fullSize.width / 2
-                let frameCenterY = fullSize.height / 2
+                // For the composition, we want the crop region to appear
+                // at the correct position in the rotated output.
+                // The rotation transform is applied first, then translation.
 
-                // Rotate crop center around frame center
-                let dx = cropCenterX - frameCenterX
-                let dy = frameCenterY - cropCenterY  // Flip Y for bottom-left origin
+                // Calculate where the crop center would be after rotation
+                let rotationRadians = Double(rotation) * .pi / 180
+                let cosR = cos(rotationRadians)
+                let sinR = sin(rotationRadians)
 
-                var newCenterX: CGFloat, newCenterY: CGFloat
-                if absRotation == 90 || absRotation == 270 {
-                    // After 90° rotation, (dx, dy) → (dy, -dx) or similar
-                    if rotation > 0 {  // Counter-clockwise
-                        newCenterX = frameCenterX + dy
-                        newCenterY = frameCenterY + dx
-                    } else {  // Clockwise
-                        newCenterX = frameCenterX - dy
-                        newCenterY = frameCenterY - dx
-                    }
-                } else {
-                    // 180° rotation
-                    newCenterX = frameCenterX - dx
-                    newCenterY = frameCenterY - dy
-                }
+                // Rotate the center-based crop center
+                let rotatedX = centerBasedX * cosR - centerBasedY * sinR
+                let rotatedY = centerBasedX * sinR + centerBasedY * cosR
 
-                // Translate so the rotated crop center is at the render center
+                // Convert back to the rotated frame's top-left origin
+                // The rotated frame dimensions are in finalRenderSize
+                let rotatedCenterX = finalRenderSize.width / 2
+                let rotatedCenterY = finalRenderSize.height / 2
+
+                // Position in rotated frame (bottom-left origin for AVFoundation)
+                // In bottom-left origin: Y=0 at bottom, Y increases upward
+                // For a point in center-based coords (x, y):
+                // bottomLeftX = centerX + x
+                // bottomLeftY = centerY + y  (both Y up)
+                let targetX = rotatedCenterX + rotatedX
+                let targetY = rotatedCenterY + rotatedY
+
+                // The translation should move the crop center to the render center
+                // But we're moving the SOURCE frame, so we need negative translation
+                // After rotation, the source point (targetX, targetY) should be at render center
+                // translateX = renderCenterX - targetX (but we want source to move, so negate)
                 let renderCenterX = finalRenderSize.width / 2
                 let renderCenterY = finalRenderSize.height / 2
 
-                let translateX = renderCenterX - newCenterX
-                let translateY = renderCenterY - newCenterY
+                let translateX = -targetX + renderCenterX
+                let translateY = -targetY + renderCenterY
 
                 let cropTranslate = CGAffineTransform(translationX: translateX, y: translateY)
                 transform = transform.concatenating(cropTranslate)
-                Log("makeVideoComposition: applying crop translation after rotation: x=\(translateX), y=\(translateY)")
+            } else {
             } else {
                 // No rotation: simple crop translation
-                let translateY = -(fullSize.height - cropRect.origin.y - cropRect.height)
-                let cropTranslate = CGAffineTransform(translationX: -cropRect.origin.x, y: translateY)
+                // IMPORTANT: AVAssetReaderVideoCompositionOutput produces frames with top-left origin!
+                // So the transform uses top-left origin coordinates.
+                let translateX = -cropRect.origin.x
+                let translateY = -cropRect.origin.y
+                let cropTranslate = CGAffineTransform(translationX: translateX, y: translateY)
                 transform = transform.concatenating(cropTranslate)
-                Log("makeVideoComposition: applying crop translation: x=\(-cropRect.origin.x), y=\(translateY)")
+            }
             }
         }
 
@@ -500,7 +533,7 @@ class CompositionBuilder {
             let toCenter = CGAffineTransform(translationX: centerX, y: centerY)
 
             transform = transform.concatenating(fromCenter).concatenating(flip).concatenating(toCenter)
-            Log("makeVideoComposition: applying flip h=\(horizontalFlip), v=\(verticalFlip)")
+        }
         }
 
         let videoComposition = AVMutableVideoComposition()
@@ -530,10 +563,9 @@ class CompositionBuilder {
             transform = transform.concatenating(scaleTransform).concatenating(centerTransform)
 
             videoComposition.renderSize = targetSize
-            Log("makeVideoComposition: targetSize=\(targetSize), scale=\(scale), renderSize=\(targetSize)")
         } else {
             videoComposition.renderSize = finalRenderSize
-            Log("makeVideoComposition: no targetSize, renderSize=\(finalRenderSize)")
+        }
         }
 
         instruction.setTransform(transform, at: .zero)

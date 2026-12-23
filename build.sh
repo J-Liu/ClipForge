@@ -7,7 +7,6 @@ set -euo pipefail
 
 APP_NAME="ClipForge"
 BUILD_CONFIG="release"
-SIGNING_IDENTITY="Local Development Signing"
 
 # Resolve project root (script is in root)
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,38 +74,8 @@ fi
 # Add rpath for frameworks
 install_name_tool -add_rpath "@executable_path/../Frameworks" "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}" 2>/dev/null || true
 
-# 3. Sign the app with certificate (fail if no valid certificate)
-echo "==> Signing ${APP_BUNDLE}..."
-
-# Check if the signing identity exists
-if ! security find-identity -v -p codesigning | grep -q "$SIGNING_IDENTITY"; then
-    echo "Error: Signing identity '$SIGNING_IDENTITY' not found."
-    echo "Available identities:"
-    security find-identity -v -p codesigning
-    exit 1
-fi
-
-# Sign the app (will fail if certificate is not available)
-if ! codesign --force --deep --sign "$SIGNING_IDENTITY" "$APP_BUNDLE"; then
-    echo "Error: Failed to sign ${APP_BUNDLE}"
-    exit 1
-fi
-
-# Verify the signature is NOT ad-hoc
-SIGNATURE_INFO=$(codesign -dvvv "$APP_BUNDLE" 2>&1)
-if echo "$SIGNATURE_INFO" | grep -q "Signature=adhoc"; then
-    echo "Error: App was signed with ad-hoc signature instead of certificate."
-    exit 1
-fi
-
-# Verify signature is valid
-if ! codesign --verify --verbose "$APP_BUNDLE"; then
-    echo "Error: Signature verification failed."
-    exit 1
-fi
-
-echo "==> Signed successfully with '$SIGNING_IDENTITY'"
-
 echo ""
 echo "==> Done: ${APP_BUNDLE}"
 echo "    Run:  open \"${APP_BUNDLE}\""
+echo ""
+echo "    Note: App is not signed. Run codesign separately if needed."

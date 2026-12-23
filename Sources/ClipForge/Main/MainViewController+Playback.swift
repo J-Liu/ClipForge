@@ -32,28 +32,42 @@ extension MainViewController {
         Task {
             var processedURLs: [URL] = []
             var remuxFailedCount = 0
+            var transcodeFailedCount = 0
 
             for url in urls {
-                // Check if file needs remuxing
+                var workingURL = url
+
+                // Step 1: Check if file needs remuxing (container change)
                 if await Remuxer.needsRemux(url: url) {
-                    // Try to remux to MP4
                     do {
                         Log("Remuxing \(url.path) to MP4...")
                         let result = try await Remuxer.remuxToMP4(inputURL: url) { progress in
-                            // Progress callback - could show in UI
                             Log("Remux progress: \(Int(progress * 100))%")
                         }
-                        processedURLs.append(result.outputURL)
+                        workingURL = result.outputURL
                         Log("Remux complete: \(result.outputURL.path)")
                     } catch {
                         Log("Remux failed for \(url.path): \(error)")
                         remuxFailedCount += 1
-                        // Still try to load original file - AVFoundation might work anyway
-                        processedURLs.append(url)
                     }
-                } else {
-                    processedURLs.append(url)
                 }
+
+                // Step 2: Check if file needs transcoding (codec conversion)
+                if await Remuxer.needsTranscode(url: workingURL) {
+                    do {
+                        Log("Transcoding \(workingURL.path) for compatibility...")
+                        let result = try await Remuxer.transcodeToCompatible(inputURL: workingURL) { progress in
+                            Log("Transcode progress: \(Int(progress * 100))%")
+                        }
+                        workingURL = result.outputURL
+                        Log("Transcode complete: \(result.outputURL.path)")
+                    } catch {
+                        Log("Transcode failed for \(workingURL.path): \(error)")
+                        transcodeFailedCount += 1
+                    }
+                }
+
+                processedURLs.append(workingURL)
             }
 
             await MainActor.run {
@@ -138,6 +152,14 @@ extension MainViewController {
                     self.showAlert(
                         title: L("alert.remuxFailed.title"),
                         message: L("alert.remuxFailed.message", remuxFailedCount),
+                        recovery: nil
+                    )
+                }
+
+                if transcodeFailedCount > 0 {
+                    self.showAlert(
+                        title: L("alert.transcodeFailed.title"),
+                        message: L("alert.transcodeFailed.message", transcodeFailedCount),
                         recovery: nil
                     )
                 }

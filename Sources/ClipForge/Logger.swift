@@ -16,7 +16,12 @@ class Logger {
     }
 
     var logFilePath: String? {
-        return logFileURL?.path
+        guard let url = logFileURL else { return nil }
+        let homePath = FileManager.default.homeDirectoryForCurrentUser.path
+        if url.path.hasPrefix(homePath) {
+            return "~" + url.path.dropFirst(homePath.count)
+        }
+        return url.path
     }
 
     private init() {
@@ -24,15 +29,17 @@ class Logger {
     }
 
     private func setupLogFile() {
-        let logsDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("ClipForge/Logs", isDirectory: true)
+        let appSupportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("ClipForge", isDirectory: true)
 
         do {
-            try FileManager.default.createDirectory(at: logsDirectory, withIntermediateDirectories: true)
-            logFileURL = logsDirectory.appendingPathComponent("ClipForge.log")
+            try FileManager.default.createDirectory(at: appSupportDirectory, withIntermediateDirectories: true)
+            logFileURL = appSupportDirectory.appendingPathComponent("clipforge.log")
 
-            // Create empty file
-            FileManager.default.createFile(atPath: logFileURL!.path, contents: nil, attributes: nil)
+            // Create empty file if not exists
+            if !FileManager.default.fileExists(atPath: logFileURL!.path) {
+                FileManager.default.createFile(atPath: logFileURL!.path, contents: nil, attributes: nil)
+            }
         } catch {
             print("Failed to create log directory: \(error)")
         }

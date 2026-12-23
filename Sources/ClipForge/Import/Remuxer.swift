@@ -14,6 +14,7 @@ final class Remuxer {
         case unsupportedCodec(String)
         case remuxFailed(String)
         case probeFailed(String)
+        case transcodeFailed(String)
         case inputFileNotFound
 
         var errorDescription: String? {
@@ -26,6 +27,8 @@ final class Remuxer {
                 return L("error.remuxFailed", message)
             case .probeFailed(let message):
                 return L("error.probeFailed", message)
+            case .transcodeFailed(let message):
+                return L("error.transcodeFailed", message)
             case .inputFileNotFound:
                 return L("error.fileNotFound")
             }
@@ -208,6 +211,116 @@ final class Remuxer {
         } else {
             let output = session?.getOutput() ?? "Unknown error"
             throw RemuxerError.remuxFailed(output)
+        }
+    }
+
+    // MARK: - Transcoding
+
+    /// Check if a file needs transcoding (even if container is MP4).
+    /// This checks if the internal codecs are compatible with AVFoundation.
+    static func needsTranscode(url: URL) async -> Bool {
+        // First check if AVFoundation can play it
+        if await canAVFoundationOpen(url: url) {
+            // Even if AVFoundation can open it, check codec compatibility
+            // Some codecs might cause playback issues
+            do {
+                let probeResult = try await probe(url: url)
+
+                // Check video codec - HEVC is supported on macOS 10.13+
+                // but may have issues with certain profiles
+                if let videoCodec = probeResult.videoCodec {
+                    let lower = videoCodec.lowercased()
+                    // HEVC should work, but check for problematic profiles
+                    // For now, consider HEVC as compatible
+                    if !["h264", "hevc", "h265", "avc", "mpeg4", "prores"].contains(lower) {
+                        return true
+                    }
+                }
+
+                // Check audio codec - MP3 in MP4 can be problematic
+                if let audioCodec = probeResult.audioCodec {
+                    let lower = audioCodec.lowercased()
+                    // MP3 inside MP4 container can cause issues
+                    // AAC, ALAC, PCM, AC3 are generally safe
+                    if lower == "mp3" {
+                        // MP3 in MP4 is non-standard and may cause playback issues
+                        let ext = url.pathExtension.lowercased()
+                        if ext == "mp4" || ext == "m4v" {
+                            return true
+                        }
+                    }
+                    if !["aac", "mp3", "pcm", "alac", "ac3"].contains(lower) {
+                        return true
+                    }
+                }
+
+                return false
+            } catch {
+                // If probe fails, try to load it anyway
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Transcode file to H.264/AAC for maximum compatibility.
+    /// This re-encodes both video and audio.
+    static func transcodeToCompatible(inputURL: URL, progress: @escaping (Double) -> Void) async throws -> RemuxResult {
+        guard FileManager.default.fileExists(atPath: inputURL.path) else {
+            throw RemuxerError.inputFileNotFound
+        }
+
+        // Probe the file first
+        let probeResult = try await probe(url: inputURL)
+
+        // Create output URL in temp directory
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileName = inputURL.deletingPathExtension().lastPathComponent
+        let outputURL = tempDir.appendingPathComponent("\(fileName)_\(UUID().uuidString).mp4")
+
+        // Remove existing file if any
+        try? FileManager.default.removeItem(at: outputURL)
+
+        let inputPath = inputURL.path
+        let outputPath = outputURL.path
+
+        // Build FFmpeg arguments for transcoding
+        // Video: H.264 via VideoToolbox hardware encoding
+        // Audio: AAC 128kbps
+        var args: [String] = ["-i", inputPath]
+
+        if probeResult.hasVideo {
+            // Use VideoToolbox hardware encoder
+            args += ["-c:v", "h264_videotoolbox", "-b:v", "5M"]
+        } else {
+            args.append("-vn")
+        }
+
+        if probeResult.hasAudio {
+            args += ["-c:a", "aac", "-b:a", "128k"]
+        } else {
+            args.append("-an")
+        }
+
+        args += ["-y", outputPath]
+
+        let arguments = args.joined(separator: " ")
+
+        let session = FFmpegKit.execute(arguments)
+
+        guard let returnCode = session?.getReturnCode() else {
+            throw RemuxerError.transcodeFailed("FFmpeg session failed to start")
+        }
+
+        if ReturnCode.isSuccess(returnCode) {
+            // Verify the output file exists
+            guard FileManager.default.fileExists(atPath: outputPath) else {
+                throw RemuxerError.transcodeFailed("Output file was not created")
+            }
+            return RemuxResult(outputURL: outputURL, duration: probeResult.duration)
+        } else {
+            let output = session?.getOutput() ?? "Unknown error"
+            throw RemuxerError.transcodeFailed(output)
         }
     }
 }

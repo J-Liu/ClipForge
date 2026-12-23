@@ -771,13 +771,27 @@ class CompositionBuilder {
                 }
                 writer.add(videoInput)
 
-                // Audio input (passthrough)
+                // Audio input
                 let audioTracks = composition.tracks(withMediaType: .audio)
                 if !audioTracks.isEmpty {
-                    let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
+                    // Use specific audio settings to ensure compatibility
+                    let audioSettings: [String: Any] = [
+                        AVFormatIDKey: kAudioFormatMPEG4AAC,
+                        AVSampleRateKey: 44100.0,
+                        AVNumberOfChannelsKey: 2,
+                        AVEncoderBitRateKey: 192000
+                    ]
+                    let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
                     if writer.canAdd(audioInput) {
                         writer.add(audioInput)
                         ctx.audioInput = audioInput
+                    } else {
+                        // Fallback to passthrough if can't add with settings
+                        let passthroughInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
+                        if writer.canAdd(passthroughInput) {
+                            writer.add(passthroughInput)
+                            ctx.audioInput = passthroughInput
+                        }
                     }
                 }
 
@@ -812,10 +826,12 @@ class CompositionBuilder {
                 ctx.videoOutput = videoOutput
 
                 // Audio output
-                if let audioTrack = composition.tracks(withMediaType: .audio).first {
-                    let output = AVAssetReaderAudioMixOutput(audioTracks: [audioTrack], audioSettings: nil)
-                    reader.add(output)
-                    ctx.audioOutput = output
+                let allAudioTracks = composition.tracks(withMediaType: .audio)
+                if !allAudioTracks.isEmpty {
+                    // Use AudioMixOutput which handles time alignment with video composition
+                    let mixOutput = AVAssetReaderAudioMixOutput(audioTracks: allAudioTracks, audioSettings: nil)
+                    reader.add(mixOutput)
+                    ctx.audioOutput = mixOutput
                 }
 
                 guard reader.startReading() else {
@@ -836,7 +852,7 @@ class CompositionBuilder {
                     return
                 }
 
-                writer.startSession(atSourceTime: CMTime(value: 0, timescale: 1000))
+                writer.startSession(atSourceTime: .zero)
 
                 let totalDuration = CMTimeGetSeconds(composition.duration)
                 let videoQueue = DispatchQueue(label: "video.encode")

@@ -284,6 +284,32 @@ class Settings {
         set { defaults.set(newValue, forKey: "audioSampleRate") }
     }
 
+    // MARK: - Export Directory
+
+    var exportDirectory: ExportDirectory {
+        get {
+            let raw = defaults.string(forKey: "exportDirectory") ?? ExportDirectory.sameAsSource.rawValue
+            return ExportDirectory(rawValue: raw) ?? .sameAsSource
+        }
+        set { defaults.set(newValue.rawValue, forKey: "exportDirectory") }
+    }
+
+    var lastExportDirectory: URL? {
+        get {
+            if let path = defaults.string(forKey: "lastExportDirectory") {
+                return URL(fileURLWithPath: path)
+            }
+            return nil
+        }
+        set {
+            if let url = newValue {
+                defaults.set(url.path, forKey: "lastExportDirectory")
+            } else {
+                defaults.removeObject(forKey: "lastExportDirectory")
+            }
+        }
+    }
+
     // MARK: - Logging
 
     var logEnabled: Bool {
@@ -330,6 +356,55 @@ enum AppTheme: String, CaseIterable {
         case .system: return nil
         case .light: return NSAppearance(named: .aqua)
         case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// Export output directory options
+enum ExportDirectory: String, CaseIterable {
+    case sameAsSource = "sameAsSource"
+    case lastUsed = "lastUsed"
+    case desktop = "desktop"
+    case documents = "documents"
+    case downloads = "downloads"
+    case movies = "movies"
+    case home = "home"
+
+    var localizedName: String {
+        switch self {
+        case .sameAsSource: return L("settings.exportDirectory.sameAsSource")
+        case .lastUsed: return L("settings.exportDirectory.lastUsed")
+        case .desktop: return L("settings.exportDirectory.desktop")
+        case .documents: return L("settings.exportDirectory.documents")
+        case .downloads: return L("settings.exportDirectory.downloads")
+        case .movies: return L("settings.exportDirectory.movies")
+        case .home: return L("settings.exportDirectory.home")
+        }
+    }
+
+    func resolveURL(sourceURL: URL?, lastUsedURL: URL?) -> URL {
+        switch self {
+        case .sameAsSource:
+            if let src = sourceURL {
+                return src.deletingLastPathComponent()
+            }
+            return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
+        case .lastUsed:
+            if let last = lastUsedURL {
+                return last
+            }
+            return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
+        case .desktop:
+            return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first!
+        case .documents:
+            return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        case .downloads:
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            return home.appendingPathComponent("Downloads")
+        case .movies:
+            return FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first!
+        case .home:
+            return FileManager.default.homeDirectoryForCurrentUser
         }
     }
 }

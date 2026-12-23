@@ -545,6 +545,20 @@ final class SettingsWindow: NSWindow {
         formatPopup.action = #selector(exportFormatChanged(_:))
         stack.addArrangedSubview(makeRow(label: L("settings.editing.format"), control: formatPopup))
 
+        // Row: Export Directory
+        let directoryPopup = NSPopUpButton()
+        let currentDirectory = Settings.shared.exportDirectory
+        for d in ExportDirectory.allCases {
+            directoryPopup.addItem(withTitle: d.localizedName)
+            directoryPopup.lastItem?.representedObject = d.rawValue
+            if currentDirectory.rawValue == d.rawValue {
+                directoryPopup.select(directoryPopup.lastItem)
+            }
+        }
+        directoryPopup.target = self
+        directoryPopup.action = #selector(exportDirectoryChanged(_:))
+        stack.addArrangedSubview(makeRow(label: L("settings.editing.directory"), control: directoryPopup))
+
         // Row: Video Bit Rate
         let bitRatePopup = NSPopUpButton()
         let currentBitRate = Settings.shared.videoBitRate
@@ -838,6 +852,12 @@ final class SettingsWindow: NSWindow {
     @objc private func exportFormatChanged(_ sender: NSPopUpButton) {
         guard let value = sender.selectedItem?.representedObject as? String else { return }
         UserDefaults.standard.set(value, forKey: "exportFormat")
+    }
+
+    @objc private func exportDirectoryChanged(_ sender: NSPopUpButton) {
+        guard let value = sender.selectedItem?.representedObject as? String,
+              let directory = ExportDirectory(rawValue: value) else { return }
+        Settings.shared.exportDirectory = directory
     }
 
     @objc private func videoBitRateChanged(_ sender: NSPopUpButton) {

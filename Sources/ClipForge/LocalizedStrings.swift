@@ -87,6 +87,14 @@ let enStrings: [String: String] = [
     "settings.editing.resolution": "Resolution",
     "settings.editing.frameRate": "Frame rate",
     "settings.editing.format": "Format",
+    "settings.editing.directory": "Export Directory",
+    "settings.exportDirectory.sameAsSource": "Same as source",
+    "settings.exportDirectory.lastUsed": "Last used",
+    "settings.exportDirectory.desktop": "Desktop",
+    "settings.exportDirectory.documents": "Documents",
+    "settings.exportDirectory.downloads": "Downloads",
+    "settings.exportDirectory.movies": "Movies",
+    "settings.exportDirectory.home": "Home",
 
     // Export Options
     "export.resolution": "Resolution",
@@ -348,6 +356,14 @@ let zhHansStrings: [String: String] = [
     "settings.editing.resolution": "分辨率",
     "settings.editing.frameRate": "帧率",
     "settings.editing.format": "格式",
+    "settings.editing.directory": "导出目录",
+    "settings.exportDirectory.sameAsSource": "与源文件同目录",
+    "settings.exportDirectory.lastUsed": "上次使用",
+    "settings.exportDirectory.desktop": "桌面",
+    "settings.exportDirectory.documents": "文稿",
+    "settings.exportDirectory.downloads": "下载",
+    "settings.exportDirectory.movies": "影片",
+    "settings.exportDirectory.home": "个人",
 
     // Export Options
     "export.resolution": "分辨率",
@@ -604,6 +620,14 @@ let zhHantStrings: [String: String] = [
     "settings.editing.resolution": "解析度",
     "settings.editing.frameRate": "幀率",
     "settings.editing.format": "格式",
+    "settings.editing.directory": "导出目录",
+    "settings.exportDirectory.sameAsSource": "与源文件同目录",
+    "settings.exportDirectory.lastUsed": "上次使用",
+    "settings.exportDirectory.desktop": "桌面",
+    "settings.exportDirectory.documents": "文稿",
+    "settings.exportDirectory.downloads": "下载",
+    "settings.exportDirectory.movies": "影片",
+    "settings.exportDirectory.home": "个人",
 
     // Export Options
     "export.resolution": "解析度",

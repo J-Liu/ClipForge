@@ -30,6 +30,11 @@ extension MainViewController {
 
     func loadVideos(urls: [URL], preserveEdits: Bool = false) {
         Task {
+            // Store original URLs before any processing
+            await MainActor.run {
+                self.originalSourceURLs = urls
+            }
+
             var processedURLs: [URL] = []
             var remuxFailedCount = 0
             var transcodeFailedCount = 0

@@ -40,6 +40,7 @@ class MainViewController: NSViewController {
     }()
     var cutPoints: [CMTime] = []
     var segments: [Segment] = []
+    var originalSourceURLs: [URL] = []  // Original URLs before any remux/transcode
     var isSkipping = false
 
     let exportButton: NSButton = {

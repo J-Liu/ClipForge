@@ -18,6 +18,15 @@ extension MainViewController {
         // Determine if this is audio-only content
         let isAudioOnly = playerController.isAudioOnly
 
+        // Set default directory based on settings
+        // Use original source URL (before any remux/transcode) for "same as source"
+        let sourceURL = originalSourceURLs.first
+        let defaultDir = Settings.shared.exportDirectory.resolveURL(
+            sourceURL: sourceURL,
+            lastUsedURL: Settings.shared.lastExportDirectory
+        )
+        panel.directoryURL = defaultDir
+
         if isAudioOnly {
             // Audio export
             let format = AudioExportFormat(rawValue: Settings.shared.audioExportFormat) ?? .aac
@@ -160,6 +169,8 @@ extension MainViewController {
                     }
                     switch result {
                     case .success:
+                        // Save last export directory
+                        Settings.shared.lastExportDirectory = outputURL.deletingLastPathComponent()
                         self?.showAlert(title: L("alert.exportComplete.title"),
                                         message: outputURL.lastPathComponent)
                     case .failure(let error):
@@ -242,6 +253,8 @@ extension MainViewController {
                     }
                     switch result {
                     case .success:
+                        // Save last export directory
+                        Settings.shared.lastExportDirectory = outputURL.deletingLastPathComponent()
                         self?.showAlert(title: L("alert.exportComplete.title"),
                                         message: outputURL.lastPathComponent)
                     case .failure(let error):

@@ -201,8 +201,33 @@ extension MainViewController {
             loadVideos(urls: urls)
             return
         }
-        let combined = playerController.urls + urls
-        loadVideos(urls: combined, preserveEdits: true)
+        // Use original source URLs for proper export directory resolution
+        let combinedOriginals = originalSourceURLs + urls
+        // Preserve already processed URLs and add new ones
+        Task {
+            var newProcessedURLs: [URL] = []
+            for url in urls {
+                var workingURL = url
+                if await Remuxer.needsRemux(url: url) {
+                    if let result = try? await Remuxer.remuxToMP4(inputURL: url, progress: { _ in }) {
+                        workingURL = result.outputURL
+                    }
+                }
+                if await Remuxer.needsTranscode(url: workingURL) {
+                    if let result = try? await Remuxer.transcodeToCompatible(inputURL: workingURL, progress: { _ in }) {
+                        workingURL = result.outputURL
+                    }
+                }
+                newProcessedURLs.append(workingURL)
+            }
+
+            await MainActor.run {
+                self.originalSourceURLs = combinedOriginals
+                let allProcessed = self.playerController.urls + newProcessedURLs
+                self.playerController.load(urls: allProcessed)
+                self.rebuildSegments()
+            }
+        }
     }
 
     @objc func togglePlay() {
@@ -277,5 +302,42 @@ extension MainViewController {
     func updateVolumeSlider() {
         let effective = Settings.shared.isMuted ? 0 : Settings.shared.volume
         volumeSlider.doubleValue = Double(effective)
+    }
+
+    /// Add cut points at file boundaries when multiple files are loaded.
+    /// Each file becomes a separate segment with cut points between them.
+    /// Returns true if any cut points were added.
+    @discardableResult
+    func addFileBoundaryCutPoints() -> Bool {
+        let clips = playerController.clips
+        guard clips.count > 1 else { return false }
+
+        // Add cut points at the start of each file (except the first one)
+        var boundaryPoints: [CMTime] = []
+        for i in 1..<clips.count {
+            let clip = clips[i]
+            boundaryPoints.append(clip.startOnTimeline)
+        }
+
+        // Merge with existing cut points, avoiding duplicates
+        var existing = Set(cutPoints.map { CMTimeGetSeconds($0) })
+        var added = false
+        for point in boundaryPoints {
+            let seconds = CMTimeGetSeconds(point)
+            if !existing.contains(seconds) {
+                cutPoints.append(point)
+                existing.insert(seconds)
+                added = true
+            }
+        }
+
+        if added {
+            // Sort cut points by time
+            cutPoints.sort { CMTimeCompare($0, $1) < 0 }
+            // Rebuild segments to reflect the new cut points
+            rebuildSegments()
+        }
+
+        return added
     }
 }

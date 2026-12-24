@@ -193,6 +193,8 @@ class MainViewController: NSViewController {
                 let filename = firstURL.deletingPathExtension().lastPathComponent
                 self.view.window?.title = "ClipForge - \(filename)"
             }
+            // Auto-add cut points at file boundaries when multiple files are loaded
+            self.addFileBoundaryCutPoints()
         }
 
         playerController.onLoadFailed = { [weak self] count in

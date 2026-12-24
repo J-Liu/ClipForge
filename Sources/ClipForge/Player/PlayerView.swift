@@ -226,7 +226,7 @@ class PlayerView: NSView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let urls = mediaURLs(from: sender)
         guard !urls.isEmpty else { return false }
-        let replace = NSEvent.modifierFlags.contains(.command)
+        let replace = !NSEvent.modifierFlags.contains(.command)
         onFilesDropped?(urls, replace)
         return true
     }
@@ -234,8 +234,8 @@ class PlayerView: NSView {
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         // Update the drop indicator based on the current modifier.
         if NSEvent.modifierFlags.contains(.command) {
-            return .generic   // replace indicator
+            return .copy          // append indicator
         }
-        return .copy          // append indicator
+        return .generic           // replace indicator
     }
 }

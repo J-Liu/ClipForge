@@ -19,6 +19,7 @@ class PlayerController {
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
 
     /// Called on the main thread whenever playback time changes.
     /// The time is the GLOBAL timeline time.
@@ -195,11 +196,29 @@ class PlayerController {
                           toleranceAfter: CMTime = .zero) {
         guard index >= 0, index < urls.count else { return }
         currentIndex = index
+
+        // Invalidate any previous status observer
+        statusObserver?.invalidate()
+        statusObserver = nil
+
         let item = AVPlayerItem(url: urls[index])
         player.replaceCurrentItem(with: item)
-        player.seek(to: localTime,
-                    toleranceBefore: toleranceBefore,
-                    toleranceAfter: toleranceAfter)
+
+        // Wait for item to be ready before seeking
+        if item.status == .readyToPlay {
+            player.seek(to: localTime,
+                        toleranceBefore: toleranceBefore,
+                        toleranceAfter: toleranceAfter)
+        } else {
+            // Observe status and seek when ready
+            statusObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+                if item.status == .readyToPlay {
+                    self?.player.seek(to: localTime,
+                                      toleranceBefore: toleranceBefore,
+                                      toleranceAfter: toleranceAfter)
+                }
+            }
+        }
         onCurrentItemChanged?(index)
     }
 

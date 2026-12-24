@@ -408,7 +408,7 @@ jobs:
 
         content = re.sub(
             r'(<language>en</language>)',
-            r'\1\n    ' + new_item,
+            r'\1\n' + new_item,
             content,
             count=1
         )

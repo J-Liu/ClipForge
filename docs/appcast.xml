@@ -5,18 +5,18 @@
     <link>https://J-Liu.github.io/ClipForge/appcast.xml</link>
     <description>ClipForge releases</description>
     <language>en</language>
-    <item>
-    <title>Version 0.1.17</title>
-    <pubDate>Thu, 24 Dec 2026 08:56:50 +0000</pubDate>
-    <sparkle:version>12</sparkle:version>
-    <sparkle:shortVersionString>0.1.17</sparkle:shortVersionString>
-    <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-    <enclosure
-        url="https://github.com/J-Liu/ClipForge/releases/download/v0.1.17/ClipForge-0.1.17.zip"
-        sparkle:edSignature="jrOP8D5FxgQnMbXnGr1Fwp/oQlVYsV3LH1z8xyZomlCx8X+4OKc2s6eWLx5NXvTz/l/vcBpa+AQhGXB11Vm8Bw=="
-        length="22251782"
-        type="application/octet-stream"/>
-</item>
+        <item>
+            <title>Version 0.1.17</title>
+            <pubDate>Thu, 24 Dec 2026 08:56:50 +0000</pubDate>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>0.1.17</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure
+                url="https://github.com/J-Liu/ClipForge/releases/download/v0.1.17/ClipForge-0.1.17.zip"
+                sparkle:edSignature="jrOP8D5FxgQnMbXnGr1Fwp/oQlVYsV3LH1z8xyZomlCx8X+4OKc2s6eWLx5NXvTz/l/vcBpa+AQhGXB11Vm8Bw=="
+                length="22251782"
+                type="application/octet-stream"/>
+        </item>
         <item>
             <title>Version 0.1.16</title>
             <pubDate>Thu, 10 Dec 2026 23:09:13 +0000</pubDate>

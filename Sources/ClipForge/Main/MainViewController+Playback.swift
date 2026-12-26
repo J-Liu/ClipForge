@@ -33,9 +33,12 @@ extension MainViewController {
             // Store original URLs before any processing
             await MainActor.run {
                 self.originalSourceURLs = urls
+                // Clean up previous temporary files
+                self.cleanupTemporaryFiles()
             }
 
             var processedURLs: [URL] = []
+            var newTempFiles: [URL] = []
             var remuxFailedCount = 0
             var transcodeFailedCount = 0
 
@@ -50,6 +53,7 @@ extension MainViewController {
                             Log("Remux progress: \(Int(progress * 100))%")
                         }
                         workingURL = result.outputURL
+                        newTempFiles.append(result.outputURL)
                         Log("Remux complete: \(result.outputURL.path)")
                     } catch {
                         Log("Remux failed for \(url.path): \(error)")
@@ -64,6 +68,16 @@ extension MainViewController {
                         let result = try await Remuxer.transcodeToCompatible(inputURL: workingURL) { progress in
                             Log("Transcode progress: \(Int(progress * 100))%")
                         }
+                        // Only add to temp files if it's a new file (not already a temp from remux)
+                        if workingURL == result.outputURL {
+                            // This shouldn't happen, but handle it
+                        } else {
+                            // Remove previous temp file if it was from remux
+                            if let idx = newTempFiles.firstIndex(of: workingURL) {
+                                newTempFiles.remove(at: idx)
+                            }
+                            newTempFiles.append(result.outputURL)
+                        }
                         workingURL = result.outputURL
                         Log("Transcode complete: \(result.outputURL.path)")
                     } catch {
@@ -76,6 +90,8 @@ extension MainViewController {
             }
 
             await MainActor.run {
+                self.temporaryFiles = newTempFiles
+
                 if !processedURLs.isEmpty {
                     self.playerController.load(urls: processedURLs)
                     self.playerView.attach(player: self.playerController.player)
@@ -206,16 +222,23 @@ extension MainViewController {
         // Preserve already processed URLs and add new ones
         Task {
             var newProcessedURLs: [URL] = []
+            var newTempFiles: [URL] = []
             for url in urls {
                 var workingURL = url
                 if await Remuxer.needsRemux(url: url) {
                     if let result = try? await Remuxer.remuxToMP4(inputURL: url, progress: { _ in }) {
                         workingURL = result.outputURL
+                        newTempFiles.append(result.outputURL)
                     }
                 }
                 if await Remuxer.needsTranscode(url: workingURL) {
                     if let result = try? await Remuxer.transcodeToCompatible(inputURL: workingURL, progress: { _ in }) {
+                        // Remove previous temp file if it was from remux
+                        if let idx = newTempFiles.firstIndex(of: workingURL) {
+                            newTempFiles.remove(at: idx)
+                        }
                         workingURL = result.outputURL
+                        newTempFiles.append(result.outputURL)
                     }
                 }
                 newProcessedURLs.append(workingURL)
@@ -223,6 +246,7 @@ extension MainViewController {
 
             await MainActor.run {
                 self.originalSourceURLs = combinedOriginals
+                self.temporaryFiles.append(contentsOf: newTempFiles)
                 let allProcessed = self.playerController.urls + newProcessedURLs
                 self.playerController.load(urls: allProcessed)
                 self.rebuildSegments()
@@ -339,5 +363,13 @@ extension MainViewController {
         }
 
         return added
+    }
+
+    /// Clean up temporary files created during remux/transcode
+    func cleanupTemporaryFiles() {
+        for url in temporaryFiles {
+            try? FileManager.default.removeItem(at: url)
+        }
+        temporaryFiles = []
     }
 }

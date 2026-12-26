@@ -182,10 +182,10 @@ final class Remuxer {
             throw RemuxerError.unsupportedCodec(audioCodec)
         }
 
-        // Create output URL in temp directory
-        let tempDir = FileManager.default.temporaryDirectory
+        // Create output URL in same directory as source file
+        let sourceDir = inputURL.deletingLastPathComponent()
         let fileName = inputURL.deletingPathExtension().lastPathComponent
-        let outputURL = tempDir.appendingPathComponent("\(fileName)_\(UUID().uuidString).mp4")
+        let outputURL = sourceDir.appendingPathComponent(".\(fileName)_\(UUID().uuidString).mp4")
 
         // Remove existing file if any
         try? FileManager.default.removeItem(at: outputURL)
@@ -273,10 +273,10 @@ final class Remuxer {
         // Probe the file first
         let probeResult = try await probe(url: inputURL)
 
-        // Create output URL in temp directory
-        let tempDir = FileManager.default.temporaryDirectory
+        // Create output URL in same directory as source file
+        let sourceDir = inputURL.deletingLastPathComponent()
         let fileName = inputURL.deletingPathExtension().lastPathComponent
-        let outputURL = tempDir.appendingPathComponent("\(fileName)_\(UUID().uuidString).mp4")
+        let outputURL = sourceDir.appendingPathComponent(".\(fileName)_\(UUID().uuidString).mp4")
 
         // Remove existing file if any
         try? FileManager.default.removeItem(at: outputURL)

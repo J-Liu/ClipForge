@@ -24,6 +24,10 @@ class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        // Clean up temporary files before closing
+        if let vc = contentViewController as? MainViewController {
+            vc.cleanupTemporaryFiles()
+        }
         NotificationCenter.default.post(name: .mainWindowClosed, object: nil)
     }
 }
